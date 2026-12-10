@@ -11,24 +11,68 @@ permissions:
   packages: write
 
 jobs:
-  validate:
+  lint:
+    name: "1. Lint"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
-
       - run: npm ci
       - run: npm run lint
+
+  typecheck:
+    name: "2. Typecheck"
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
       - run: npm run typecheck
+
+  test:
+    name: "3. Unit tests"
+    needs: typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
       - run: npm test
+
+  build:
+    name: "4. Build and package check"
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
       - run: npm run build
       - run: npm pack --dry-run
 
+  # Required status check in branch protection. Passes only if every stage above passed.
+  validate:
+    name: validate
+    needs: [lint, typecheck, test, build]
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "All validation stages passed"
+
   release:
+    name: "5. Publish and release"
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: validate
     runs-on: ubuntu-latest
@@ -36,14 +80,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-
       - uses: actions/setup-node@v4
         with:
           node-version: 20
           registry-url: https://npm.pkg.github.com
           scope: "@yourorg"
           cache: npm
-
       - run: npm ci
       - run: npm run build
 
@@ -54,7 +96,7 @@ jobs:
       - name: Check if version already exists
         id: check
         run: |
-          if npm view "@veertiwari/qa-framework@${{ steps.pkg.outputs.version }}" version 2>/dev/null; then
+          if npm view "@yourorg/qa-framework@${{ steps.pkg.outputs.version }}" version 2>/dev/null; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
           else
             echo "exists=false" >> "$GITHUB_OUTPUT"
