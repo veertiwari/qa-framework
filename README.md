@@ -1,6 +1,7 @@
 # qa-framework
 
 Shared Playwright and API test utilities, published to GitHub Packages.
+Common framework for library and utility files.
 
 ## Setup
 
